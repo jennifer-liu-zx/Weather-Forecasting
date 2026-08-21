@@ -123,16 +123,22 @@ is time-series data.
 This started as a course assignment notebook, not a maintained codebase —
 a few things carried over that are worth knowing before you rely on it:
 
-- **The LSTM notebook was developed out of execution order.** Its saved
+- **Notebooks 1–3 have been verified by actually executing them
+  top-to-bottom** (EDA, Random Forest, and XGBoost — including the grid
+  search, randomized search, cross-validation, lag-window sweep, and
+  Optuna tuning), against a synthetic dataset matching the real schema and
+  row count. This confirms the code runs cleanly with no errors — it does
+  *not* reproduce the original metrics, since that needs the real Oikolab
+  data, which isn't included (see [Data](#data)).
+- **The LSTM notebook (`4_LSTM.ipynb`) has not been executed**, only fixed
+  by code review. It was developed out of execution order — its saved
   cell numbers jump around non-sequentially, meaning "Restart & Run All"
-  was not how it was actually produced. A couple of concrete breakages
-  from this were fixed (see below), but the notebook hasn't been
-  re-executed end-to-end to confirm every cell now runs cleanly in order
-  — no Python/ML environment was available to verify this pass.
-- **Raw data and trained model weights aren't included** (see
-  [Data](#data)) — file size, and they're regenerable. This means none of
-  the printed metrics/plots in this repo have been reproduced or checked
-  against a fresh run; they're the original submission's outputs.
+  was not how it was actually produced — and it depends on TensorFlow,
+  which couldn't be reliably installed in the environment available for
+  this pass (disk space constraints; multiple install attempts hit real
+  failures, including one disk-full event and one corrupted-binary
+  install from a near-full disk). The fixes below are sound by inspection
+  but unconfirmed by execution.
 - **The 24h LSTM test-set evaluation cell has no output** in the saved
   notebook, so the 24h LSTM row above uses the validation-set score
   instead, as noted.
@@ -143,9 +149,15 @@ a few things carried over that are worth knowing before you rely on it:
   path on one team member's machine (`/Users/shiying/Desktop/...`) instead
   of the relative `../data/weather_data.csv` path used everywhere else —
   fixed, since it made the notebook not run on any other machine.
-- `4_LSTM.ipynb` called `load_model(...)` before `load_model` was
-  imported (the import appeared several cells later) — moved the import
-  earlier so the cell doesn't fail on `NameError`.
+- `4_LSTM.ipynb` loaded `rh_model`/`feats_model` from disk
+  (`../models/*.keras`) in a cell that runs *before* the "Save models"
+  cells that create those files — on a fresh run this cell would fail
+  with `FileNotFoundError`, since the files it wants don't exist yet at
+  that point in the notebook. Both models are already fully trained
+  earlier in the same run (`best_model_mae` and `feats_model`), so the
+  cell now reuses those directly instead of reloading from disk. (An
+  earlier pass at this only fixed the load path to match the save path,
+  which didn't address the ordering — this is the actual fix.)
 - `4_LSTM.ipynb` computed three of its "MAE" metrics
   (`test_fit_1h_mae`, `test_fit_6h_mae`, `test_fit_24h_mae`) using
   `mean_squared_error` instead of `mean_absolute_error` — apparent
